@@ -11,6 +11,7 @@ A Chrome extension that helps you organize and manage your browser tabs by autom
 - **Markdown Copy**: Copy any saved collection as Markdown links
 - **Markdown Paste**: Paste Markdown links to recreate a saved collection
 - **Import/Export**: Backup and restore your tab collections
+- **Trash**: Restore deleted tabs and collections or delete them permanently
 - **Easy Access**: All saved tabs are accessible through a pinned tab
 
 ## How It Works
@@ -27,7 +28,7 @@ A Chrome extension that helps you organize and manage your browser tabs by autom
    - Expand/collapse days to manage your view
    - Each collection shows the exact time it was created
    - Individual tabs display both title and URL
-   - Easily remove individual tabs or entire collections
+   - Easily remove individual tabs or entire collections, and restore them from the trash
 
 3. **Data Management**:
    - Export your tab data as JSON for backup
@@ -49,7 +50,7 @@ A Chrome extension that helps you organize and manage your browser tabs by autom
 - **Save Current Tabs**: Click "Collect All Current Tabs" to save all open tabs
 - **View Saved Tabs**: All saved tabs appear in the pinned manager tab
 - **Open Tabs**: Click on any tab title to open it
-- **Remove Tabs**: Use the "Remove" button next to each tab
+- **Remove Tabs**: Use the red button next to each tab to move it to the trash
 
 ### Collections
 
@@ -58,13 +59,21 @@ A Chrome extension that helps you organize and manage your browser tabs by autom
 - **Paste from Markdown**: Click "Paste Markdown Collection" and paste Markdown links
 - **Highlight Collections**: Use the "Highlight" button to mark important collections
 - **Rename Collections**: Click the name or time of a collection to rename it, press Enter to save or Escape to cancel
-- **Remove Collections**: Click "Remove Collection" to delete entire collections
+- **Remove Collections**: Click the red button on a collection to move it to the trash
+
+### Trash
+
+- **Open Trash**: Click "Trash" to see deleted tabs and collections, the most recently deleted first
+- **Restore**: Click the green button to put a tab or collection back where it was
+- **Delete Permanently**: Click the red button, or "Empty Trash" to delete everything in it
+
+Opening a tab or collection removes it from the list without moving it to the trash. The trash is not part of exports.
 
 ### Data Management
 
 - **Export Data**: Click "Export Data" to save your tab collections
 - **Import Data**: Click "Import Data" to restore previously exported collections
-- **Reset**: Use "Remove All Data" to clear all saved tabs and collections
+- **Reset**: Use "Remove All Data" to clear all saved tabs and collections, including the trash
 
 ## Storage Structure
 
@@ -79,6 +88,13 @@ Data is stored in Chrome's local storage with the following structure:
       title: string,
       date: string,
       timestamp: number
+    }]
+  },
+  "trashByDay": {
+    "YYYY-MM-DD": [{
+      // same as in tabsByDay, and:
+      deletedAt: number,
+      position: number
     }]
   },
   "highlightedCollections": {

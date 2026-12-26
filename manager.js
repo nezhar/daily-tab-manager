@@ -67,6 +67,15 @@ document.addEventListener("DOMContentLoaded", () => {
   document
     .getElementById("pasteMarkdownButton")
     .addEventListener("click", importCollectionFromMarkdown);
+  document
+    .getElementById("trashButton")
+    .addEventListener("click", () => toggleTrash(true));
+  document
+    .getElementById("closeTrashButton")
+    .addEventListener("click", () => toggleTrash(false));
+  document
+    .getElementById("emptyTrashButton")
+    .addEventListener("click", emptyTrash);
   
   // Add search functionality
   const searchInput = document.getElementById("searchInput");
@@ -96,6 +105,11 @@ async function displayTabs(searchQuery) {
   // A refresh would discard a name that is being edited
   if (isEditingCollectionName()) return;
 
+  if (isTrashOpen()) {
+    await displayTrash();
+    return;
+  }
+
   try {
     const container = document.getElementById("container");
     const effectiveSearchQuery =
@@ -107,8 +121,8 @@ async function displayTabs(searchQuery) {
       "collapsedDays",
     ]);
 
-    // Editing may have started while the data was loading
-    if (isEditingCollectionName()) return;
+    // Editing may have started while the data was loading, or the trash opened
+    if (isEditingCollectionName() || isTrashOpen()) return;
 
     const tabsByDay = data.tabsByDay || {};
     const highlightedCollections = data.highlightedCollections || {};
@@ -225,10 +239,9 @@ async function displayTabs(searchQuery) {
 
         const deleteCollectionButton = document.createElement("button");
         deleteCollectionButton.className = "button delete-button";
-        deleteCollectionButton.title = "Remove Link";
-        deleteCollectionButton.addEventListener("click", async () => {
-          await removeCollection(day, timestamp);
-          displayTabs(effectiveSearchQuery);
+        deleteCollectionButton.title = "Move Collection to Trash";
+        deleteCollectionButton.addEventListener("click", () => {
+          moveToTrash(day, timestamp);
         });
 
         buttonGroup.appendChild(highlightButton);
@@ -419,7 +432,7 @@ function groupByCollection(tabs) {
   return new Map([...collections.entries()].sort().reverse());
 }
 
-function createTabList(tabs, day) {
+function createTabList(tabs, day, isInTrash = false) {
   const tabList = document.createElement("div");
   tabList.className = "tab-list";
 
@@ -433,9 +446,11 @@ function createTabList(tabs, day) {
     const tabTitle = document.createElement("div");
     tabTitle.className = "tab-title";
     tabTitle.textContent = tab.title || new URL(tab.url).hostname;
-    tabTitle.addEventListener("click", () => {
-      openAndRemoveTab(day, tab.timestamp, tab.url);
-    });
+    if (!isInTrash) {
+      tabTitle.addEventListener("click", () => {
+        openAndRemoveTab(day, tab.timestamp, tab.url);
+      });
+    }
 
     const tabUrlContainer = document.createElement("div");
     tabUrlContainer.className = "tab-url-container";
@@ -447,20 +462,22 @@ function createTabList(tabs, day) {
 
     tabUrlContainer.appendChild(tabUrl);
 
-    const deleteButton = document.createElement("button");
-    deleteButton.className = "button delete-button";
-    deleteButton.title = "Remove Link";
-    deleteButton.addEventListener("click", async () => {
-      await removeTab(day, tab.timestamp, tab.url);
-      // Get the current search query and pass it to displayTabs
-      const searchInput = document.getElementById("searchInput");
-      await displayTabs(searchInput.value.trim());
-    });
-
     tabContent.appendChild(tabTitle);
     tabContent.appendChild(tabUrlContainer);
     tabItem.appendChild(tabContent);
-    tabItem.appendChild(deleteButton);
+
+    if (isInTrash) {
+      tabItem.appendChild(createTrashButtons(day, tab.timestamp, tab.url));
+    } else {
+      const deleteButton = document.createElement("button");
+      deleteButton.className = "button delete-button";
+      deleteButton.title = "Move to Trash";
+      deleteButton.addEventListener("click", () => {
+        moveToTrash(day, tab.timestamp, tab.url);
+      });
+      tabItem.appendChild(deleteButton);
+    }
+
     tabList.appendChild(tabItem);
   });
 
@@ -486,7 +503,7 @@ function formatTime(timestamp) {
 async function openAndRemoveTab(day, timestamp, url) {
   try {
     await chrome.tabs.create({ url });
-    await removeTab(day, timestamp, url);
+    await removeTabs(day, timestamp, url);
     // Get the current search query and pass it to displayTabs
     const searchInput = document.getElementById("searchInput");
     await displayTabs(searchInput.value.trim());
@@ -514,7 +531,7 @@ async function openAndRemoveCollection(day, timestamp) {
       await Promise.all(openPromises);
 
       // Then remove the collection
-      await removeCollection(day, timestamp);
+      await removeTabs(day, timestamp);
       // Get the current search query and pass it to displayTabs
       const searchInput = document.getElementById("searchInput");
       await displayTabs(searchInput.value.trim());
@@ -524,64 +541,252 @@ async function openAndRemoveCollection(day, timestamp) {
   }
 }
 
-async function removeTab(day, timestamp, url) {
+// Removes a collection, or only its tabs with the given URL, without the trash
+async function removeTabs(day, timestamp, url) {
   try {
-    const data = await chrome.storage.local.get("tabsByDay");
-    const tabsByDay = data.tabsByDay || {};
-
-    if (tabsByDay[day]) {
-      tabsByDay[day] = tabsByDay[day].filter(
-        (tab) => !(tab.timestamp === timestamp && tab.url === url)
-      );
-
-      if (tabsByDay[day].length === 0) {
-        delete tabsByDay[day];
-      }
-
-      await chrome.storage.local.set({ tabsByDay });
-
-      // Remove name with the last tab of a collection
-      if (!tabsByDay[day]?.some((tab) => tab.timestamp === timestamp)) {
-        await renameCollection(day, timestamp || 0, "");
-      }
-    }
+    await updateTabLists((tabsByDay) => {
+      window.TabTrash.takeTabs(tabsByDay, day, timestamp, url);
+    });
   } catch (error) {
-    console.error("Error in removeTab:", error);
+    console.error("Error in removeTabs:", error);
   }
 }
 
-async function removeCollection(day, timestamp) {
-  try {
+// Changes the saved tabs and the trash in one step, so that a tab can never
+// get lost between them. The lock makes changes in quick succession wait for
+// each other instead of overwriting each other.
+async function updateTabLists(applyChanges) {
+  await navigator.locks.request("tabLists", async () => {
     const data = await chrome.storage.local.get([
       "tabsByDay",
+      "trashByDay",
       "highlightedCollections",
     ]);
     const tabsByDay = data.tabsByDay || {};
+    const trashByDay = data.trashByDay || {};
     const highlightedCollections = data.highlightedCollections || {};
 
-    if (tabsByDay[day]) {
-      tabsByDay[day] = tabsByDay[day].filter(
-        (tab) => tab.timestamp !== timestamp
+    applyChanges(tabsByDay, trashByDay);
+
+    // Collections in the trash keep their name and highlight
+    const removeUnused = (valuesByCollection) =>
+      window.TabTrash.removeUnused(valuesByCollection, tabsByDay, trashByDay);
+    removeUnused(highlightedCollections);
+
+    await chrome.storage.local.set({
+      tabsByDay,
+      trashByDay,
+      highlightedCollections,
+    });
+    await updateCollectionNames(removeUnused);
+  });
+}
+
+async function moveToTrash(day, timestamp, url) {
+  try {
+    await updateTabLists((tabsByDay, trashByDay) => {
+      window.TabTrash.moveToTrash(
+        tabsByDay,
+        trashByDay,
+        Date.now(),
+        day,
+        timestamp,
+        url
       );
-
-      if (tabsByDay[day].length === 0) {
-        delete tabsByDay[day];
-      }
-
-      // Remove highlight if exists
-      const collectionKey = `${day}-${timestamp}`;
-      if (highlightedCollections[collectionKey]) {
-        delete highlightedCollections[collectionKey];
-      }
-
-      await chrome.storage.local.set({ tabsByDay, highlightedCollections });
-
-      // Remove name if exists
-      await renameCollection(day, timestamp, "");
-    }
+    });
   } catch (error) {
-    console.error("Error in removeCollection:", error);
+    console.error("Error moving to trash:", error);
+
+    // Without this, nothing could be deleted anymore once the storage is full
+    const confirmed = confirm(
+      `Error moving to trash: ${error.message}\n\nDo you want to delete permanently instead?`
+    );
+    if (confirmed) {
+      await removeTabs(day, timestamp, url);
+    }
   }
+
+  await displayTabs();
+}
+
+function isTrashOpen() {
+  return document.body.classList.contains("trash-view");
+}
+
+function toggleTrash(isOpen) {
+  document.body.classList.toggle("trash-view", isOpen);
+  document.getElementById("searchInput").value = "";
+  document.getElementById("container").innerHTML = "";
+  document.getElementById(isOpen ? "closeTrashButton" : "trashButton").focus();
+  displayTabs();
+}
+
+async function displayTrash() {
+  try {
+    const container = document.getElementById("container");
+    const searchQuery = getSearchQuery();
+    const data = await chrome.storage.local.get([
+      "trashByDay",
+      "highlightedCollections",
+      "collectionNames",
+    ]);
+
+    // The trash may have been closed while the data was loading
+    if (!isTrashOpen()) return;
+
+    const trashByDay = data.trashByDay || {};
+    const highlightedCollections = data.highlightedCollections || {};
+    collectionNames = data.collectionNames || {};
+    const isEmpty = Object.keys(trashByDay).length === 0;
+    const deletedCollections = window.TabTrash.getDeletedCollections(
+      window.TabDateFilters.buildFilteredTabsByDay(
+        trashByDay,
+        window.TabDateFilters.ALL_DATE_FILTER,
+        searchQuery,
+        new Date(),
+        collectionNames
+      )
+    );
+
+    document.getElementById("emptyTrashButton").disabled = isEmpty;
+    container.innerHTML = "";
+
+    if (deletedCollections.length === 0) {
+      const message = document.createElement("div");
+      message.className = "empty-message";
+      message.textContent = isEmpty
+        ? "The trash is empty."
+        : "No deleted tabs match your search.";
+      container.appendChild(message);
+    }
+
+    deletedCollections.forEach((collection) => {
+      const { day, timestamp, tabs } = collection;
+      const collectionBox = document.createElement("div");
+      collectionBox.className = "day-box";
+
+      const collectionHeader = document.createElement("div");
+      collectionHeader.className = "collection-header";
+      collectionHeader.appendChild(createDeletedCollectionTitle(collection));
+      collectionHeader.appendChild(createTrashButtons(day, timestamp));
+
+      const tabList = createTabList(tabs, day, true);
+
+      if (highlightedCollections[`${day}-${timestamp}`]) {
+        collectionHeader.classList.add("highlighted");
+        tabList.classList.add("highlighted");
+      }
+
+      collectionBox.appendChild(collectionHeader);
+      collectionBox.appendChild(tabList);
+      container.appendChild(collectionBox);
+    });
+  } catch (error) {
+    console.error("Error in displayTrash:", error);
+  }
+}
+
+function createDeletedCollectionTitle({ day, timestamp, deletedAt, tabs }) {
+  const name = collectionNames[`${day}-${timestamp}`];
+  const dateAndTime = `${formatDate(day)} - ${formatTime(timestamp)}`;
+  const deletedInfo = `${formatTabCount(tabs.length)}, deleted ${new Date(
+    deletedAt
+  ).toLocaleString()}`;
+
+  const title = document.createElement("div");
+  title.className = "deleted-collection-title";
+
+  const nameLabel = document.createElement("div");
+  nameLabel.className = "collection-name";
+  nameLabel.textContent = name || dateAndTime;
+
+  const details = document.createElement("div");
+  details.className = "tab-count";
+  details.textContent = name ? `${dateAndTime}, ${deletedInfo}` : deletedInfo;
+
+  title.appendChild(nameLabel);
+  title.appendChild(details);
+  return title;
+}
+
+// Buttons for a collection in the trash, or for one of its tabs
+function createTrashButtons(day, timestamp, url) {
+  const restoreButton = document.createElement("button");
+  restoreButton.className = "button restore-button";
+  restoreButton.title = "Restore";
+  restoreButton.addEventListener("click", () => {
+    updateTrash((tabsByDay, trashByDay) => {
+      window.TabTrash.restoreFromTrash(
+        tabsByDay,
+        trashByDay,
+        day,
+        timestamp,
+        url
+      );
+    });
+  });
+
+  const deleteButton = document.createElement("button");
+  deleteButton.className = "button delete-button";
+  deleteButton.title = "Delete Permanently";
+  deleteButton.addEventListener("click", () => {
+    deletePermanently(day, timestamp, url);
+  });
+
+  const buttonGroup = document.createElement("div");
+  buttonGroup.className = "button-group";
+  buttonGroup.appendChild(restoreButton);
+  buttonGroup.appendChild(deleteButton);
+  return buttonGroup;
+}
+
+async function updateTrash(applyChanges) {
+  try {
+    await updateTabLists(applyChanges);
+  } catch (error) {
+    console.error("Error updating the trash:", error);
+    alert("Error updating the trash: " + error.message);
+  }
+
+  await displayTabs();
+}
+
+async function deletePermanently(day, timestamp, url) {
+  // Count in the stored trash, because a search can hide tabs of a collection
+  const data = await chrome.storage.local.get("trashByDay");
+  const tabs = window.TabTrash.takeTabs(
+    data.trashByDay || {},
+    day,
+    timestamp,
+    url
+  );
+  const confirmed = confirm(
+    `Delete ${formatTabCount(tabs.length)} permanently?\n\nThis action cannot be undone.`
+  );
+
+  if (confirmed) {
+    await updateTrash((tabsByDay, trashByDay) => {
+      window.TabTrash.takeTabs(trashByDay, day, timestamp, url);
+    });
+  }
+}
+
+async function emptyTrash() {
+  const data = await chrome.storage.local.get("trashByDay");
+  const tabs = Object.values(data.trashByDay || {}).flat();
+  const confirmed = confirm(
+    `Empty the trash and delete ${formatTabCount(tabs.length)} permanently?\n\nThis action cannot be undone.`
+  );
+
+  if (confirmed) {
+    await updateTrash((tabsByDay, trashByDay) => {
+      Object.keys(trashByDay).forEach((day) => delete trashByDay[day]);
+    });
+  }
+}
+
+function formatTabCount(count) {
+  return count === 1 ? "1 tab" : `${count} tabs`;
 }
 
 function escapeMarkdownText(value) {
@@ -765,6 +970,16 @@ async function exportTabs() {
       exportDate: new Date().toISOString(),
     };
 
+    // The trash is not exported, so leave out its names and highlights too
+    window.TabTrash.removeUnused(
+      exportData.highlightedCollections,
+      exportData.tabsByDay
+    );
+    window.TabTrash.removeUnused(
+      exportData.collectionNames,
+      exportData.tabsByDay
+    );
+
     const blob = new Blob([JSON.stringify(exportData, null, 2)], {
       type: "application/json",
     });
@@ -907,7 +1122,7 @@ async function importTabs() {
 async function removeAllData() {
   // Show confirmation dialog
   const confirmed = confirm(
-    "Are you sure you want to remove all saved tabs and collections?\n\nThis action cannot be undone. You may want to export your data first."
+    "Are you sure you want to remove all saved tabs and collections, including the trash?\n\nThis action cannot be undone. You may want to export your data first."
   );
 
   if (confirmed) {

@@ -817,15 +817,129 @@
       body.dark-theme #dateFilterSelect {
         background-color: var(--surface-accent);
       }
+
+      /* Trash */
+      body:not(.trash-view) .trash-only,
+      body.trash-view #collectButton,
+      body.trash-view #exportButton,
+      body.trash-view #importButton,
+      body.trash-view #pasteMarkdownButton,
+      body.trash-view #trashButton,
+      body.trash-view .date-filter-container,
+      body.trash-view #removeAllButton {
+        display: none;
+      }
+
+      #trashButton,
+      #closeTrashButton {
+        background-color: #546e7a;
+        color: white;
+      }
+
+      #trashButton:hover,
+      #closeTrashButton:hover {
+        background-color: #455a64;
+      }
+
+      #emptyTrashButton {
+        margin-left: auto;
+        background-color: #d32f2f;
+        color: white;
+      }
+
+      #emptyTrashButton:hover {
+        background-color: #b71c1c;
+      }
+
+      #emptyTrashButton:disabled {
+        opacity: 0.5;
+        pointer-events: none;
+      }
+
+      #trashButton::before,
+      #closeTrashButton::before {
+        content: "";
+        display: inline-block;
+        width: 16px;
+        height: 16px;
+        margin-right: 8px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM8 9h8v10H8V9zm7.5-5l-1-1h-5l-1 1H5v2h14V4z'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: contain;
+        vertical-align: middle;
+      }
+
+      #closeTrashButton::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z'/%3E%3C/svg%3E");
+      }
+
+      .restore-button {
+        background-color: #28a745;
+        color: white;
+      }
+
+      .restore-button:hover {
+        background-color: #218838;
+      }
+
+      .restore-button::before {
+        content: "";
+        display: inline-block;
+        width: 16px;
+        height: 16px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: contain;
+        vertical-align: middle;
+      }
+
+      .trash-info {
+        margin: 0 10px 20px;
+      }
+
+      .trash-info h1 {
+        margin: 0 0 4px;
+        font-size: 24px;
+      }
+
+      .trash-info p {
+        margin: 0;
+        color: var(--text-secondary);
+      }
+
+      .trash-view .day-box {
+        overflow: hidden;
+      }
+
+      .trash-view .tab-title {
+        color: var(--text-primary);
+        text-decoration: none;
+        cursor: default;
+      }
+
+      .deleted-collection-title {
+        min-width: 0;
+        margin-right: 15px;
+      }
+
+      .empty-message {
+        padding: 40px 20px;
+        color: var(--text-secondary);
+        text-align: center;
+      }
     </style>
   </head>
   <body>
     <div class="button-container">
+      <button id="closeTrashButton" class="trash-only" title="Back to Saved Tabs">Back</button>
       <button id="collectButton" title="Collect All Current Tabs"></button>
       <button id="exportButton" class="export-button" title="Export Data"></button>
       <button id="importButton" class="import-button" title="Import Data"></button>
       <button id="pasteMarkdownButton" title="Paste Markdown Collection"></button>
       <button id="themeToggle" class="theme-toggle" title="Toggle Dark Mode"></button>
+      <button id="trashButton" title="Open Trash">Trash</button>
       <div class="search-container">
         <input type="text" id="searchInput" placeholder="Search tabs..." title="Search by title, URL or collection name">
       </div>
@@ -833,9 +947,15 @@
         <select id="dateFilterSelect" title="Filter saved tabs by date range"></select>
       </div>
       <button id="removeAllButton" title="Remove All Data"></button>
+      <button id="emptyTrashButton" class="trash-only" title="Delete Everything in the Trash Permanently">Empty Trash</button>
+    </div>
+    <div class="trash-info trash-only">
+      <h1>Trash</h1>
+      <p>Deleted tabs stay here until you restore them or delete them permanently.</p>
     </div>
     <div id="container"></div>
     <script src="dateFilters.js"></script>
+    <script src="trash.js"></script>
     <script src="manager.js"></script>
   </body>
 </html>
