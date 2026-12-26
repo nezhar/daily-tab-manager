@@ -37,23 +37,28 @@ function refreshDateFilterOptions(tabsByDay) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  document
-    .getElementById("collectButton")
-    .addEventListener("click", async () => {
-      try {
-        const response = await chrome.runtime.sendMessage({
-          action: "collectTabs",
-        });
-        if (response && response.count > 0) {
-          alert(`Successfully collected ${response.count} tabs!`);
-          displayTabs();
-        } else {
-          alert("No valid tabs to collect");
-        }
-      } catch (error) {
-        alert("Error collecting tabs: " + error.message);
+  const collectButton = document.getElementById("collectButton");
+  collectButton.addEventListener("click", async () => {
+    // Block further clicks until the tabs are saved and closed
+    collectButton.disabled = true;
+    try {
+      const response = await chrome.runtime.sendMessage({
+        action: "collectTabs",
+      });
+      if (response && response.count > 0) {
+        alert(`Successfully collected ${response.count} tabs!`);
+        displayTabs();
+      } else if (response && response.error) {
+        alert("Error collecting tabs: " + response.error);
+      } else {
+        alert("No valid tabs to collect");
       }
-    });
+    } catch (error) {
+      alert("Error collecting tabs: " + error.message);
+    } finally {
+      collectButton.disabled = false;
+    }
+  });
 
   document.getElementById("exportButton").addEventListener("click", exportTabs);
   document
