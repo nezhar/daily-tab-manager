@@ -58,7 +58,13 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("exportButton").addEventListener("click", exportTabs);
   document
     .getElementById("pasteMarkdownButton")
-    .addEventListener("click", importCollectionFromMarkdown);
+    .addEventListener("click", openPasteMarkdownDialog);
+  document
+    .getElementById("pasteMarkdownForm")
+    .addEventListener("submit", importCollectionFromMarkdown);
+  document
+    .getElementById("pasteMarkdownCancel")
+    .addEventListener("click", closePasteMarkdownDialog);
   
   // Add search functionality
   const searchInput = document.getElementById("searchInput");
@@ -563,16 +569,21 @@ function parseMarkdownCollection(markdown) {
   return parsedTabs;
 }
 
-async function importCollectionFromMarkdown() {
+function openPasteMarkdownDialog() {
+  document.getElementById("pasteMarkdownForm").reset();
+  document.getElementById("pasteMarkdownError").textContent = "";
+  document.getElementById("pasteMarkdownDialog").showModal();
+}
+
+function closePasteMarkdownDialog() {
+  document.getElementById("pasteMarkdownDialog").close();
+}
+
+async function importCollectionFromMarkdown(event) {
+  event.preventDefault();
+
   try {
-    const markdown = prompt(
-      "Paste a collection in Markdown format.\n\nExample:\n- [Tab title](<https://example.com>)"
-    );
-
-    if (!markdown || !markdown.trim()) {
-      return;
-    }
-
+    const markdown = document.getElementById("pasteMarkdownInput").value;
     const parsedTabs = parseMarkdownCollection(markdown);
     if (parsedTabs.length === 0) {
       throw new Error("No valid Markdown links were found.");
@@ -599,10 +610,11 @@ async function importCollectionFromMarkdown() {
 
     const searchInput = document.getElementById("searchInput");
     await displayTabs(searchInput ? searchInput.value.trim() : "");
+    closePasteMarkdownDialog();
     alert(`Successfully imported ${importedTabs.length} links from Markdown.`);
   } catch (error) {
     console.error("Error importing Markdown collection:", error);
-    alert("Error importing Markdown collection: " + error.message);
+    document.getElementById("pasteMarkdownError").textContent = error.message;
   }
 }
 

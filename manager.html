@@ -759,6 +759,65 @@
       body.dark-theme #dateFilterSelect {
         background-color: var(--surface-accent);
       }
+
+      .paste-dialog {
+        width: min(640px, 90vw);
+        box-sizing: border-box;
+        padding: 20px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background-color: var(--surface);
+        color: var(--text-primary);
+      }
+
+      .paste-dialog::backdrop {
+        background-color: rgba(0, 0, 0, 0.5);
+      }
+
+      .paste-dialog label {
+        display: block;
+        margin-bottom: 10px;
+        font-weight: bold;
+      }
+
+      .paste-dialog textarea {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 10px;
+        border: 1px solid var(--text-secondary);
+        border-radius: 4px;
+        background-color: var(--surface-accent);
+        color: var(--text-primary);
+        font-family: monospace;
+        font-size: 14px;
+        resize: vertical;
+      }
+
+      .paste-dialog-error {
+        min-height: 20px;
+        margin: 8px 0;
+        font-size: 14px;
+      }
+
+      .paste-dialog-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+
+      .paste-dialog-actions .button {
+        padding: 8px 16px;
+      }
+
+      #pasteMarkdownCancel {
+        background-color: #6c757d;
+        color: white;
+      }
+
+      #pasteMarkdownSubmit {
+        background-color: #00796b;
+        color: white;
+      }
     </style>
   </head>
   <body>
@@ -777,6 +836,17 @@
       <button id="removeAllButton" title="Remove All Data"></button>
     </div>
     <div id="container"></div>
+    <dialog id="pasteMarkdownDialog" class="paste-dialog">
+      <form id="pasteMarkdownForm">
+        <label for="pasteMarkdownInput">Paste a collection in Markdown format</label>
+        <textarea id="pasteMarkdownInput" rows="12" placeholder="- [Tab title](&lt;https://example.com&gt;)" aria-describedby="pasteMarkdownError"></textarea>
+        <div id="pasteMarkdownError" class="paste-dialog-error" role="alert"></div>
+        <div class="paste-dialog-actions">
+          <button type="button" id="pasteMarkdownCancel" class="button">Cancel</button>
+          <button type="submit" id="pasteMarkdownSubmit" class="button">Import</button>
+        </div>
+      </form>
+    </dialog>
     <script src="dateFilters.js"></script>
     <script src="manager.js"></script>
   </body>
