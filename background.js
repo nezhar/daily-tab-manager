@@ -102,8 +102,13 @@ async function collectCurrentTabs() {
     tabsByDay[today] = [...tabsByDay[today], ...tabsData];
     await chrome.storage.local.set({ tabsByDay });
 
-    // Close collected tabs
-    await Promise.all(validTabs.map((tab) => chrome.tabs.remove(tab.id)));
+    // Close collected tabs. Don't wait for it, because a page with unsaved
+    // changes can ask the user and stay open.
+    validTabs.forEach((tab) => {
+      chrome.tabs.remove(tab.id).catch((error) => {
+        console.error("Error closing tab:", error);
+      });
+    });
 
     return { count: validTabs.length, timestamp: collectionTimestamp };
   } catch (error) {
