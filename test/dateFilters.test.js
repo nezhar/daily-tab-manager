@@ -12,7 +12,7 @@ const {
   parseLocalDayKey,
 } = require("../dateFilters.js");
 
-const NOW = new Date(Date.UTC(2026, 5, 6));
+const NOW = new Date(2026, 5, 6);
 
 test("derives available years from valid day keys in descending order", () => {
   const tabsByDay = {
