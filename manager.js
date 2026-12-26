@@ -144,6 +144,19 @@ async function displayTabs(searchQuery) {
       headerLeft.appendChild(dayTitle);
       headerLeft.appendChild(tabCount);
       dayHeader.appendChild(headerLeft);
+
+      const dayButtonGroup = document.createElement("div");
+      dayButtonGroup.className = "button-group";
+
+      const copyDayButton = document.createElement("button");
+      copyDayButton.className = "button copy-markdown-button";
+      copyDayButton.title = "Copy Day as Markdown";
+      copyDayButton.addEventListener("click", async () => {
+        await copyDayAsMarkdown(day);
+      });
+
+      dayButtonGroup.appendChild(copyDayButton);
+      dayHeader.appendChild(dayButtonGroup);
       dayBox.appendChild(dayHeader);
 
       // Create content container
@@ -510,6 +523,28 @@ async function copyCollectionAsMarkdown(day, timestamp) {
   } catch (error) {
     console.error("Error copying collection as Markdown:", error);
     alert("Error copying collection as Markdown: " + error.message);
+  }
+}
+
+async function copyDayAsMarkdown(day) {
+  try {
+    const data = await chrome.storage.local.get("tabsByDay");
+    const dayTabs = (data.tabsByDay || {})[day];
+
+    if (!dayTabs) {
+      throw new Error("Day not found.");
+    }
+
+    const sections = [];
+    groupByCollection(dayTabs).forEach((collectionTabs, timestamp) => {
+      sections.push(buildCollectionMarkdown(day, timestamp, collectionTabs));
+    });
+
+    await copyTextToClipboard(sections.join("\n\n"));
+    alert(`Copied ${dayTabs.length} links as Markdown.`);
+  } catch (error) {
+    console.error("Error copying day as Markdown:", error);
+    alert("Error copying day as Markdown: " + error.message);
   }
 }
 
