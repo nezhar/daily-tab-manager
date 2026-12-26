@@ -40,23 +40,28 @@ function refreshDateFilterOptions(tabsByDay) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  document
-    .getElementById("collectButton")
-    .addEventListener("click", async () => {
-      try {
-        const response = await chrome.runtime.sendMessage({
-          action: "collectTabs",
-        });
-        if (response && response.count > 0) {
-          alert(`Successfully collected ${response.count} tabs!`);
-          displayTabs();
-        } else {
-          alert("No valid tabs to collect");
-        }
-      } catch (error) {
-        alert("Error collecting tabs: " + error.message);
+  const collectButton = document.getElementById("collectButton");
+  collectButton.addEventListener("click", async () => {
+    // Block further clicks until the tabs are saved and closed
+    collectButton.disabled = true;
+    try {
+      const response = await chrome.runtime.sendMessage({
+        action: "collectTabs",
+      });
+      if (response && response.count > 0) {
+        alert(`Successfully collected ${response.count} tabs!`);
+        displayTabs();
+      } else if (response && response.error) {
+        alert("Error collecting tabs: " + response.error);
+      } else {
+        alert("No valid tabs to collect");
       }
-    });
+    } catch (error) {
+      alert("Error collecting tabs: " + error.message);
+    } finally {
+      collectButton.disabled = false;
+    }
+  });
 
   document.getElementById("exportButton").addEventListener("click", exportTabs);
   document
@@ -75,6 +80,13 @@ document.addEventListener("DOMContentLoaded", () => {
       displayTabs(getSearchQuery());
     });
   }
+
+  document.getElementById("importButton").addEventListener("click", importTabs);
+  document
+    .getElementById("removeAllButton")
+    .addEventListener("click", removeAllData);
+
+  initThemeToggle();
 
   displayTabs();
   setInterval(() => displayTabs(getSearchQuery()), 60000);
@@ -914,39 +926,6 @@ async function removeAllData() {
   }
 }
 
-// Add this to your DOMContentLoaded event listener
-document.addEventListener("DOMContentLoaded", () => {
-  // Existing button listeners...
-  document
-    .getElementById("collectButton")
-    .addEventListener("click", async () => {
-      try {
-        const response = await chrome.runtime.sendMessage({
-          action: "collectTabs",
-        });
-        if (response && response.count > 0) {
-          alert(`Successfully collected ${response.count} tabs!`);
-          displayTabs();
-        } else {
-          alert("No valid tabs to collect");
-        }
-      } catch (error) {
-        alert("Error collecting tabs: " + error.message);
-      }
-    });
-
-  document.getElementById("exportButton").addEventListener("click", exportTabs);
-  document.getElementById("importButton").addEventListener("click", importTabs);
-
-  // Add remove all button listener
-  document
-    .getElementById("removeAllButton")
-    .addEventListener("click", removeAllData);
-
-  displayTabs();
-  setInterval(displayTabs, 60000);
-});
-
 // Theme toggle functionality
 function initThemeToggle() {
   const themeToggle = document.getElementById("themeToggle");
@@ -980,25 +959,3 @@ function initThemeToggle() {
     setTheme(prefersDark);
   });
 }
-
-// Add this to the DOMContentLoaded event listener section
-document.addEventListener("DOMContentLoaded", () => {
-  // Initialize theme toggle
-  initThemeToggle();
-
-  // Existing code...
-  document
-    .getElementById("collectButton")
-    .addEventListener("click", async () => {
-      // ...existing code
-    });
-
-  document.getElementById("exportButton").addEventListener("click", exportTabs);
-  document.getElementById("importButton").addEventListener("click", importTabs);
-  document
-    .getElementById("removeAllButton")
-    .addEventListener("click", removeAllData);
-
-  displayTabs();
-  setInterval(displayTabs, 60000);
-});
