@@ -341,7 +341,10 @@ function formatDate(dateString) {
     month: "long",
     day: "numeric",
   };
-  return new Date(dateString).toLocaleDateString(undefined, options);
+  return window.TabDateFilters.parseLocalDayKey(dateString).toLocaleDateString(
+    undefined,
+    options
+  );
 }
 
 function formatTime(timestamp) {
@@ -581,7 +584,7 @@ async function importCollectionFromMarkdown() {
     const data = await chrome.storage.local.get("tabsByDay");
     const tabsByDay = data.tabsByDay || {};
     const timestamp = Date.now();
-    const day = new Date().toISOString().split("T")[0];
+    const day = window.TabDateFilters.toLocalDayKey(new Date(timestamp));
 
     if (!tabsByDay[day]) {
       tabsByDay[day] = [];
@@ -625,9 +628,9 @@ async function exportTabs() {
 
     const downloadLink = document.createElement("a");
     downloadLink.href = url;
-    downloadLink.download = `tab-manager-export-${
-      new Date().toISOString().split("T")[0]
-    }.json`;
+    downloadLink.download = `tab-manager-export-${window.TabDateFilters.toLocalDayKey(
+      new Date()
+    )}.json`;
 
     document.body.appendChild(downloadLink);
     downloadLink.click();
