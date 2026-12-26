@@ -1,3 +1,5 @@
+importScripts("dateFilters.js");
+
 // Initialize the manager tab when extension is installed or updated
 chrome.runtime.onInstalled.addListener(async () => {
   await createManagerTab();
@@ -81,7 +83,9 @@ async function collectCurrentTabs() {
     }
 
     const collectionTimestamp = Date.now();
-    const today = new Date().toISOString().split("T")[0];
+    const today = TabDateFilters.toLocalDayKey(
+      new Date(collectionTimestamp)
+    );
 
     const tabsData = validTabs.map((tab) => ({
       id: tab.id,

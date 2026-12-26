@@ -33,12 +33,26 @@
     return `${year}-${month}-${day}`;
   }
 
+  // Day key (YYYY-MM-DD) in the user's local time zone
+  function toLocalDayKey(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+
+  // Local midnight of a day key; new Date("YYYY-MM-DD") would be UTC midnight
+  function parseLocalDayKey(dayKey) {
+    const [year, month, day] = dayKey.split("-").map(Number);
+    return new Date(year, month - 1, day);
+  }
+
   function getMonthCutoffDayKey(months, now) {
     const cutoff = new Date(
       Date.UTC(
-        now.getUTCFullYear(),
-        now.getUTCMonth() - months,
-        now.getUTCDate()
+        now.getFullYear(),
+        now.getMonth() - months,
+        now.getDate()
       )
     );
     return toUtcDayKey(cutoff);
@@ -128,5 +142,7 @@
     buildFilteredTabsByDay,
     getDateFilterOptions,
     isValidDayKey,
+    toLocalDayKey,
+    parseLocalDayKey,
   };
 });
