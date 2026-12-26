@@ -76,13 +76,19 @@
     return validDayKeys.filter((day) => day >= cutoffDay);
   }
 
-  function tabMatchesSearch(tab, normalizedQuery) {
-    const title = String(tab.title || "").toLowerCase();
-    const url = String(tab.url || "").toLowerCase();
-    return title.includes(normalizedQuery) || url.includes(normalizedQuery);
+  function tabMatchesSearch(tab, collectionName, normalizedQuery) {
+    return [tab.title, tab.url, collectionName].some((value) =>
+      String(value || "").toLowerCase().includes(normalizedQuery)
+    );
   }
 
-  function buildFilteredTabsByDay(tabsByDay, filterValue, searchQuery, now) {
+  function buildFilteredTabsByDay(
+    tabsByDay,
+    filterValue,
+    searchQuery,
+    now,
+    collectionNames = {}
+  ) {
     const sortedDays = Object.keys(tabsByDay || {}).sort().reverse();
     const filteredDays = filterDayKeysByDate(
       sortedDays,
@@ -95,7 +101,13 @@
     filteredDays.forEach((day) => {
       const tabs = Array.isArray(tabsByDay[day]) ? tabsByDay[day] : [];
       const filteredTabs = normalizedQuery
-        ? tabs.filter((tab) => tabMatchesSearch(tab, normalizedQuery))
+        ? tabs.filter((tab) =>
+            tabMatchesSearch(
+              tab,
+              collectionNames[`${day}-${tab.timestamp || 0}`],
+              normalizedQuery
+            )
+          )
         : tabs;
 
       if (filteredTabs.length > 0) {

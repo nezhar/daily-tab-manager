@@ -5,7 +5,7 @@ A Chrome extension that helps you organize and manage your browser tabs by autom
 ## Features
 
 - **Automatic Tab Organization**: Tabs are automatically saved and organized by day and time of creation
-- **Collections**: Group tabs into collections with a single click
+- **Collections**: Group tabs into collections with a single click and give them names
 - **Timeline View**: View your tabs in a chronological timeline
 - **Highlighting**: Mark important collections for easy reference
 - **Markdown Copy**: Copy any saved collection as Markdown links
@@ -57,6 +57,7 @@ A Chrome extension that helps you organize and manage your browser tabs by autom
 - **Copy as Markdown**: Click the copy button on a collection to copy it as Markdown
 - **Paste from Markdown**: Click "Paste Markdown Collection" and paste Markdown links
 - **Highlight Collections**: Use the "Highlight" button to mark important collections
+- **Rename Collections**: Click the name or time of a collection to rename it, press Enter to save or Escape to cancel
 - **Remove Collections**: Click "Remove Collection" to delete entire collections
 
 ### Data Management
@@ -82,6 +83,9 @@ Data is stored in Chrome's local storage with the following structure:
   },
   "highlightedCollections": {
     "YYYY-MM-DD-timestamp": boolean
+  },
+  "collectionNames": {
+    "YYYY-MM-DD-timestamp": string
   },
   "collapsedDays": {
     "YYYY-MM-DD": boolean

@@ -93,6 +93,39 @@ test("search is scoped to the selected date range", () => {
   );
 });
 
+test("search by collection name returns all tabs of that collection", () => {
+  const research = [
+    { title: "Alpha", url: "https://alpha.example", timestamp: 1 },
+    { title: "Beta", url: "https://beta.example", timestamp: 1 },
+  ];
+  const tabsByDay = {
+    "2026-05-01": [
+      ...research,
+      { title: "Gamma", url: "https://gamma.example", timestamp: 2 },
+    ],
+    "2026-05-02": [{ title: "Delta", url: "https://delta.example" }],
+  };
+  const collectionNames = {
+    "2026-05-01-1": "Research",
+    "2026-05-02-0": "Older research",
+  };
+  const search = (query) =>
+    buildFilteredTabsByDay(
+      tabsByDay,
+      ALL_DATE_FILTER,
+      query,
+      NOW,
+      collectionNames
+    );
+
+  assert.deepEqual(search("RESEARCH"), {
+    "2026-05-01": research,
+    "2026-05-02": tabsByDay["2026-05-02"],
+  });
+  assert.deepEqual(search("beta"), { "2026-05-01": [research[1]] });
+  assert.deepEqual(search("missing"), {});
+});
+
 test("builds month, all, and year options in render order", () => {
   const tabsByDay = {
     "2024-12-31": [],

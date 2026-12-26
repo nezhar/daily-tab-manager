@@ -1,3 +1,6 @@
+// Names by collection key ("YYYY-MM-DD-timestamp"), refreshed by displayTabs
+let collectionNames = {};
+
 function getSearchQuery() {
   const searchInput = document.getElementById("searchInput");
   return searchInput ? searchInput.value.trim() : "";
@@ -78,6 +81,9 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 async function displayTabs(searchQuery) {
+  // A refresh would discard a name that is being edited
+  if (isEditingCollectionName()) return;
+
   try {
     const container = document.getElementById("container");
     const effectiveSearchQuery =
@@ -85,17 +91,24 @@ async function displayTabs(searchQuery) {
     const data = await chrome.storage.local.get([
       "tabsByDay",
       "highlightedCollections",
+      "collectionNames",
       "collapsedDays",
     ]);
+
+    // Editing may have started while the data was loading
+    if (isEditingCollectionName()) return;
+
     const tabsByDay = data.tabsByDay || {};
     const highlightedCollections = data.highlightedCollections || {};
+    collectionNames = data.collectionNames || {};
     const collapsedDays = data.collapsedDays || {};
     const selectedDateFilter = refreshDateFilterOptions(tabsByDay);
     const filteredTabsByDay = window.TabDateFilters.buildFilteredTabsByDay(
       tabsByDay,
       selectedDateFilter,
       effectiveSearchQuery,
-      new Date()
+      new Date(),
+      collectionNames
     );
 
     // Sort days in reverse chronological order
@@ -166,9 +179,11 @@ async function displayTabs(searchQuery) {
           collectionHeader.classList.add("highlighted");
         }
 
-        const timeLabel = document.createElement("div");
-        timeLabel.className = "time-label";
-        timeLabel.textContent = formatTime(timestamp);
+        const collectionTitle = createCollectionTitle(
+          day,
+          timestamp,
+          collectionNames[collectionKey]
+        );
 
         const buttonGroup = document.createElement("div");
         buttonGroup.className = "button-group";
@@ -209,7 +224,7 @@ async function displayTabs(searchQuery) {
         buttonGroup.appendChild(copyCollectionButton);
         buttonGroup.appendChild(deleteCollectionButton);
 
-        collectionHeader.appendChild(timeLabel);
+        collectionHeader.appendChild(collectionTitle);
         collectionHeader.appendChild(buttonGroup);
 
         const tabList = createTabList(collectionTabs, day);
@@ -272,6 +287,112 @@ async function toggleCollectionHighlight(day, timestamp) {
   } catch (error) {
     console.error("Error toggling highlight:", error);
   }
+}
+
+function createCollectionTitle(day, timestamp, name) {
+  const renameButton = document.createElement("button");
+  renameButton.className = "collection-title rename-button";
+  renameButton.title = "Rename Collection";
+
+  if (name) {
+    const nameLabel = document.createElement("span");
+    nameLabel.className = "collection-name";
+    nameLabel.textContent = name;
+    renameButton.appendChild(nameLabel);
+  }
+
+  const timeLabel = document.createElement("span");
+  timeLabel.className = "time-label";
+  timeLabel.textContent = formatTime(timestamp);
+  renameButton.appendChild(timeLabel);
+
+  renameButton.addEventListener("click", () => {
+    editCollectionName(renameButton, day, timestamp, name || "");
+  });
+
+  return renameButton;
+}
+
+function isEditingCollectionName() {
+  return document.querySelector(".collection-name-input") !== null;
+}
+
+function editCollectionName(renameButton, day, timestamp, currentName) {
+  const nameInput = document.createElement("input");
+  nameInput.type = "text";
+  nameInput.className = "collection-name-input";
+  nameInput.value = currentName;
+  nameInput.maxLength = 100;
+  nameInput.placeholder = "Collection name";
+  nameInput.setAttribute("aria-label", "Collection name");
+
+  const editor = document.createElement("div");
+  editor.className = "collection-title";
+  editor.append(nameInput, renameButton.querySelector(".time-label"));
+
+  let isFinished = false;
+  const finishEditing = (name, keepFocus) => {
+    // Removing the input can trigger another blur event
+    if (isFinished) return;
+    isFinished = true;
+
+    // Only swap the title: rendering the whole list again would swallow the
+    // click that ended the editing
+    const newTitle = createCollectionTitle(day, timestamp, name);
+    editor.replaceWith(newTitle);
+    if (keepFocus) newTitle.focus();
+
+    if (name !== currentName) {
+      renameCollection(day, timestamp, name);
+    }
+  };
+
+  nameInput.addEventListener("keydown", (event) => {
+    if (event.isComposing) return;
+
+    if (event.key === "Enter") {
+      event.preventDefault();
+      finishEditing(nameInput.value.trim(), true);
+    } else if (event.key === "Escape") {
+      finishEditing(currentName, true);
+    }
+  });
+  nameInput.addEventListener("blur", () => {
+    finishEditing(nameInput.value.trim(), false);
+  });
+
+  renameButton.replaceWith(editor);
+  nameInput.focus();
+  nameInput.select();
+}
+
+async function renameCollection(day, timestamp, name) {
+  try {
+    await updateCollectionNames((names) => {
+      const collectionKey = `${day}-${timestamp}`;
+      if (name) {
+        names[collectionKey] = name;
+      } else {
+        delete names[collectionKey];
+      }
+    });
+  } catch (error) {
+    console.error("Error renaming collection:", error);
+    alert("Error renaming collection: " + error.message);
+    await displayTabs();
+  }
+}
+
+// All changes to the names go through this lock, so that two changes at the
+// same time, even in different windows, cannot overwrite each other
+async function updateCollectionNames(applyChanges) {
+  await navigator.locks.request("collectionNames", async () => {
+    const data = await chrome.storage.local.get("collectionNames");
+    const names = data.collectionNames || {};
+    applyChanges(names);
+    await chrome.storage.local.set({ collectionNames: names });
+    collectionNames = names;
+  });
 }
 
 function groupByCollection(tabs) {
@@ -406,6 +527,11 @@ async function removeTab(day, timestamp, url) {
       }
 
       await chrome.storage.local.set({ tabsByDay });
+
+      // Remove name with the last tab of a collection
+      if (!tabsByDay[day]?.some((tab) => tab.timestamp === timestamp)) {
+        await renameCollection(day, timestamp || 0, "");
+      }
     }
   } catch (error) {
     console.error("Error in removeTab:", error);
@@ -437,6 +563,9 @@ async function removeCollection(day, timestamp) {
       }
 
       await chrome.storage.local.set({ tabsByDay, highlightedCollections });
+
+      // Remove name if exists
+      await renameCollection(day, timestamp, "");
     }
   } catch (error) {
     console.error("Error in removeCollection:", error);
@@ -449,10 +578,14 @@ function escapeMarkdownText(value) {
 
 function buildCollectionMarkdown(day, timestamp, tabs) {
   const numericTimestamp = Number(timestamp);
-  const header =
+  const dateAndTime =
     numericTimestamp > 0
-      ? `## ${formatDate(day)} - ${formatTime(timestamp)}`
-      : `## ${formatDate(day)} - Older tabs`;
+      ? `${formatDate(day)} - ${formatTime(timestamp)}`
+      : `${formatDate(day)} - Older tabs`;
+  const name = collectionNames[`${day}-${timestamp}`];
+  const header = name
+    ? `## ${escapeMarkdownText(name)} (${dateAndTime})`
+    : `## ${dateAndTime}`;
   const lines = [header, ""];
 
   tabs.forEach((tab) => {
@@ -611,10 +744,12 @@ async function exportTabs() {
     const data = await chrome.storage.local.get([
       "tabsByDay",
       "highlightedCollections",
+      "collectionNames",
     ]);
     const exportData = {
       tabsByDay: data.tabsByDay || {},
       highlightedCollections: data.highlightedCollections || {},
+      collectionNames: data.collectionNames || {},
       exportDate: new Date().toISOString(),
     };
 
@@ -721,6 +856,13 @@ async function importTabs() {
               tabsByDay: mergedTabs,
               highlightedCollections: mergedHighlights,
             });
+
+            const importedNames = Object.entries(
+              importedData.collectionNames || {}
+            ).filter(([, name]) => typeof name === "string");
+            await updateCollectionNames((names) =>
+              Object.assign(names, Object.fromEntries(importedNames))
+            );
 
             // Count imported tabs
             const importedTabCount = Object.values(

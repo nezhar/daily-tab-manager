@@ -76,6 +76,64 @@
         font-weight: 500;
       }
 
+      .collection-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        margin-right: 15px;
+      }
+
+      .collection-title .time-label {
+        flex-shrink: 0;
+      }
+
+      .rename-button {
+        padding: 0;
+        border: none;
+        background: none;
+        color: var(--text-secondary);
+        font: inherit;
+        text-align: left;
+        outline-offset: 4px;
+        cursor: pointer;
+      }
+
+      .rename-button:hover {
+        color: var(--text-primary);
+      }
+
+      .rename-button::after {
+        content: "";
+        flex-shrink: 0;
+        width: 14px;
+        height: 14px;
+        background-color: currentColor;
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z'/%3E%3C/svg%3E")
+          center / contain no-repeat;
+      }
+
+      .collection-name {
+        color: var(--text-primary);
+        font-size: 16px;
+        font-weight: bold;
+        overflow-wrap: anywhere;
+      }
+
+      .collection-name-input {
+        width: 280px;
+        min-width: 0;
+        box-sizing: border-box;
+        padding: 6px 10px;
+        border: 1px solid #007bff;
+        border-radius: 4px;
+        outline: none;
+        box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
+        background-color: var(--surface);
+        color: var(--text-primary);
+        font-size: 16px;
+      }
+
       .tab-list {
         padding: 10px 15px;
       }
@@ -769,7 +827,7 @@
       <button id="pasteMarkdownButton" title="Paste Markdown Collection"></button>
       <button id="themeToggle" class="theme-toggle" title="Toggle Dark Mode"></button>
       <div class="search-container">
-        <input type="text" id="searchInput" placeholder="Search tabs..." title="Search by title or URL">
+        <input type="text" id="searchInput" placeholder="Search tabs..." title="Search by title, URL or collection name">
       </div>
       <div class="date-filter-container">
         <select id="dateFilterSelect" title="Filter saved tabs by date range"></select>
