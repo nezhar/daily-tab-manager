@@ -91,16 +91,19 @@ async function collectCurrentTabs() {
       timestamp: collectionTimestamp,
     }));
 
-    // Store tab data
-    const data = await chrome.storage.local.get("tabsByDay");
-    const tabsByDay = data.tabsByDay || {};
+    // Store tab data. The manager page uses the same lock, so that deleting
+    // something at the same time cannot overwrite the collected tabs.
+    await navigator.locks.request("tabLists", async () => {
+      const data = await chrome.storage.local.get("tabsByDay");
+      const tabsByDay = data.tabsByDay || {};
 
-    if (!tabsByDay[today]) {
-      tabsByDay[today] = [];
-    }
+      if (!tabsByDay[today]) {
+        tabsByDay[today] = [];
+      }
 
-    tabsByDay[today] = [...tabsByDay[today], ...tabsData];
-    await chrome.storage.local.set({ tabsByDay });
+      tabsByDay[today] = [...tabsByDay[today], ...tabsData];
+      await chrome.storage.local.set({ tabsByDay });
+    });
 
     // Close collected tabs. Don't wait for it, because a page with unsaved
     // changes can ask the user and stay open.
